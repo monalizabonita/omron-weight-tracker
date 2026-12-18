@@ -12,7 +12,9 @@ function todayInManila() {
   }).format(new Date());
 }
 
-async function saveToGithub(date) {
+const injectionSites = new Set(['Left arm', 'Right arm', 'Left abdomen', 'Right abdomen']);
+
+async function saveToGithub(date, site) {
   const apiUrl = `https://api.github.com/repos/${REPO}/contents/${FILE_PATH}`;
   const ghHeaders = {
     Authorization: `token ${process.env.GH_TOKEN}`,
@@ -36,8 +38,9 @@ async function saveToGithub(date) {
     return;
   }
 
+  const previous = entries.find(e => e.date === date);
   entries = entries.filter(e => e.date !== date);
-  entries.push({ date, logged_at: new Date().toISOString() });
+  entries.push({ date, site: site ?? previous?.site, logged_at: new Date().toISOString() });
   entries.sort((a, b) => a.date.localeCompare(b.date));
 
   const content = Buffer.from(JSON.stringify(entries, null, 2) + '\n').toString('base64');
@@ -82,8 +85,14 @@ export default async function handler(req, res) {
     return;
   }
 
+  const { site } = rawBody;
+  if (site !== undefined && !injectionSites.has(site)) {
+    res.status(400).json({ error: 'Invalid injection site' });
+    return;
+  }
+
   res.status(202).json({ ok: true, queued: true });
-  waitUntil(saveToGithub(date));
+  waitUntil(saveToGithub(date, site));
 }
 
 async function deleteFromGithub(date) {

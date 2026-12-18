@@ -24,7 +24,7 @@ for the lifetime of the current browser tab.
    5 minutes and whenever the tab regains focus.
 
 **Tirzepatide injections** (manual):
-1. On the **Tirzepatide** tab, pick a date and click "Log injection" — POSTs straight to
+1. On the **Tirzepatide** tab, pick a date, optionally select an injection site, and click "Log injection" — POSTs straight to
    `/api/log-injection`. The dashboard entry screen limits casual access to this control, while
    the endpoint itself remains unauthenticated for compatibility.
 2. That function commits the entry into `data/injections.json`, same GitHub-as-database
@@ -88,5 +88,6 @@ Content-Type: application/json
 { "date": "2026-07-13" }
 ```
 
-One entry per `date` for `POST` (logging the same date again overwrites it); `DELETE`
+`POST` accepts an optional `site` of `Left arm`, `Right arm`, `Left abdomen`, or `Right abdomen`.
+Logging the same date updates its entry and preserves the existing site if omitted. `DELETE`
 removes that date's entry.

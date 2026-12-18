@@ -120,7 +120,7 @@
   .tab-panel.active { display: block; }
 
   .injection-form { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
-  .injection-form input[type="date"] {
+  .injection-form input[type="date"], .injection-form select {
     background: var(--page); border: 1px solid var(--border); border-radius: 8px;
     padding: 9px 12px; font-size: 0.92rem; color: var(--text); font-family: inherit;
   }
@@ -362,6 +362,13 @@
       <h2 style="font-size:1rem; margin:0 0 16px;">Log an Injection</h2>
       <div class="injection-form">
         <input type="date" id="inj-date-input">
+        <select id="inj-site" aria-label="Injection site">
+          <option value="">Injection site (optional)</option>
+          <option>Left arm</option>
+          <option>Right arm</option>
+          <option>Left abdomen</option>
+          <option>Right abdomen</option>
+        </select>
         <button id="inj-log-btn">Log injection</button>
       </div>
       <p class="form-msg" id="inj-form-msg"></p>
@@ -764,6 +771,8 @@
   });
 
   // ---- Tirzepatide injection tracking ----
+  const siteInput = document.getElementById('inj-site');
+  const injectionSites = new Set(Array.from(siteInput.options, option => option.value));
   const INJECTIONS_API = '/api/injections';
   const LOG_INJECTION_API = '/api/log-injection';
   const INJECTION_INTERVAL_DAYS = 7; // weekly injection
@@ -855,7 +864,9 @@
       const daysAgo = daysBetween(e.date, today);
       return `
         <li>
-          <span><span class="inj-date">${e.date}</span><span class="inj-ago">${daysAgo === 0 ? 'today' : daysAgo + 'd ago'}</span></span>
+          <span><span class="inj-date">${e.date}</span><span class="inj-ago">${daysAgo === 0 ? 'today' : daysAgo + 'd ago'}</span>
+            ${e.site && injectionSites.has(e.site) ? `<br><span>${e.site}</span>` : ''}
+          </span>
           <button class="inj-delete" data-date="${e.date}">Remove</button>
         </li>
       `;
@@ -885,12 +896,13 @@
     fetch(LOG_INJECTION_API, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ date }),
+      body: JSON.stringify({ date, site: siteInput.value || undefined }),
     })
       .then(r => {
         if (!r.ok) throw new Error('Failed to save.');
         setFormMsg('Logged ' + date + '.', 'ok');
         dateInput.value = '';
+        siteInput.value = '';
         setTimeout(loadInjections, 1200); // small delay so the GitHub commit lands before refetching
       })
       .catch(err => setFormMsg(err.message, 'error'))
