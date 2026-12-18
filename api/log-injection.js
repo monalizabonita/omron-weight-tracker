@@ -14,7 +14,7 @@ function todayInManila() {
 
 const injectionSites = new Set(['Left arm', 'Right arm', 'Left abdomen', 'Right abdomen']);
 
-async function saveToGithub(date, site) {
+async function saveToGithub(date, site, dosageMg) {
   const apiUrl = `https://api.github.com/repos/${REPO}/contents/${FILE_PATH}`;
   const ghHeaders = {
     Authorization: `token ${process.env.GH_TOKEN}`,
@@ -40,7 +40,10 @@ async function saveToGithub(date, site) {
 
   const previous = entries.find(e => e.date === date);
   entries = entries.filter(e => e.date !== date);
-  entries.push({ date, site: site ?? previous?.site, logged_at: new Date().toISOString() });
+  const entry = { ...previous, date, logged_at: new Date().toISOString() };
+  if (site !== undefined) entry.site = site;
+  if (dosageMg !== undefined) entry.dosage_mg = dosageMg;
+  entries.push(entry);
   entries.sort((a, b) => a.date.localeCompare(b.date));
 
   const content = Buffer.from(JSON.stringify(entries, null, 2) + '\n').toString('base64');
@@ -85,14 +88,19 @@ export default async function handler(req, res) {
     return;
   }
 
-  const { site } = rawBody;
+  const { site, dosage_mg: dosageMg } = rawBody;
+  if (dosageMg !== undefined && (!Number.isFinite(dosageMg) || dosageMg <= 0 ||
+      Math.abs(dosageMg * 100 - Math.round(dosageMg * 100)) > 1e-8)) {
+    res.status(400).json({ error: 'Invalid dosage' });
+    return;
+  }
   if (site !== undefined && !injectionSites.has(site)) {
     res.status(400).json({ error: 'Invalid injection site' });
     return;
   }
 
   res.status(202).json({ ok: true, queued: true });
-  waitUntil(saveToGithub(date, site));
+  waitUntil(saveToGithub(date, site, dosageMg));
 }
 
 async function deleteFromGithub(date) {
